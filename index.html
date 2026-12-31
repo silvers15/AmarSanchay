@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#064e3b">
+<meta name="apple-mobile-web-app-title" content="আমার সঞ্চয়">
+<meta name="claude:search" content="A professional savings planner with daily tracking, frozen history, confirmations, weekly and monthly reports, PIN lock, Bengali and English, and backup and CSV export.">
+<title>আমার সঞ্চয়</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --brand: #064e3b; --brand2: #059669; --accent: #10b981;
+    --bg: #f4f7f5; --card: #ffffff; --text: #111827; --muted: #6b7280;
+    --line: #e5e7eb; --soft: #ecfdf5; --warn: #b45309; --danger: #b91c1c;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(6,78,59,.08);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1512; --card: #111f1a; --text: #ecfdf5; --muted: #9ca3af;
+      --line: #1f3a31; --soft: #0f2a22; --warn: #fbbf24; --danger: #f87171;
+      --shadow: 0 1px 2px rgba(0,0,0,.4);
+      color-scheme: dark;
+    }
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans Bengali", "Nirmala UI", "Kalpurush", system-ui, sans-serif;
+    font-size: 15px; line-height: 1.5; display: flex; flex-direction: column;
+  }
+  header {
+    background: linear-gradient(135deg, var(--brand), var(--brand2));
+    color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px 16px;
+  }
+  header h1 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: .2px; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: .85rem; }
+  .tabs {
+    display: flex; gap: 6px; padding: 10px 12px; background: var(--card);
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; overflow-x: auto;
+  }
+  .tab {
+    flex: 1 0 auto; border: 0; background: var(--soft); color: var(--brand2);
+    padding: 8px 12px; border-radius: 999px; font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer;
+  }
+  .tab[aria-selected="true"] { background: var(--brand2); color: #fff; }
+  .pages {
+    flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+    scroll-behavior: smooth; -webkit-overflow-scrolling: touch;
+  }
+  .page {
+    flex: 0 0 100%; scroll-snap-align: start; overflow-y: auto;
+    padding: 16px 14px 24px; height: calc(100vh - 150px);
+  }
+  .page h2 { font-size: 1rem; margin: 18px 0 10px; font-weight: 700; color: var(--brand); }
+  .page h2:first-child { margin-top: 0; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
+  .card.wide { grid-column: 1 / -1; }
+  .card .label { color: var(--muted); font-size: .78rem; }
+  .card .value { font-size: 1.2rem; font-weight: 800; color: var(--brand); margin-top: 2px; }
+  .card .value.warn { color: var(--warn); }
+  .bar { height: 10px; background: var(--soft); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--brand2), var(--accent)); transition: width .4s; }
+  .muted { color: var(--muted); font-size: .85rem; margin-top: 6px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); margin-bottom: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label { font-size: .8rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  input[type="number"], input[type="date"], input[type="password"], select {
+    width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  .result { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: .92rem; line-height: 1.9; }
+  .result b, .plan b { color: var(--brand2); }
+  .plan { font-size: .92rem; line-height: 1.9; }
+  .warn-text { color: var(--warn); font-weight: 600; }
+  .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow); margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { border-bottom: 1px solid var(--line); padding: 11px 9px; text-align: center; white-space: nowrap; }
+  th { background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff; font-weight: 700; font-size: .8rem; letter-spacing: .3px; position: sticky; top: 0; }
+  tbody tr { transition: background .2s; }
+  tbody tr:hover td { background: var(--soft); }
+  tbody tr.done-row td { background: var(--rowc); color: #064e3b; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--brand); }
+  tr.week-end td { border-bottom: 2px solid var(--accent); }
+  tr.week-end td:first-child { border-left: 3px solid var(--accent); }
+  tr.today td { font-weight: 700; color: var(--brand); background: rgba(16,185,129,.14); }
+  tr.today td:first-child { box-shadow: inset 4px 0 0 var(--brand2); }
+  tr.missed td:nth-child(2) { color: var(--danger); }
+  .badge { display: inline-block; background: var(--brand2); color: #fff; font-size: .68rem; padding: 1px 7px; border-radius: 999px; margin-left: 4px; vertical-align: middle; }
+  input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand2); }
+  button.action {
+    font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 10px; margin: 0 6px 8px 0;
+    border: 1px solid var(--brand2); background: var(--card); color: var(--brand2); cursor: pointer;
+  }
+  button.primary { background: var(--brand2); color: #fff; }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  footer { text-align: center; color: var(--muted); font-size: .78rem; margin-top: 18px; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal { background: var(--card); color: var(--text); padding: 18px; border-radius: 14px; max-width: 340px; width: 100%; box-shadow: var(--shadow); }
+  .modal p { margin: 0 0 14px; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%);
+    background: var(--brand); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: .88rem; z-index: 60; box-shadow: var(--shadow);
+  }
+  .calGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .wd { font-size: .7rem; color: var(--muted); padding: 4px 0; }
+  .calDay { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 6px 0; font: inherit; font-size: .9rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+  .calDay small { font-size: .6rem; opacity: .65; }
+  .calDay.tod { box-shadow: inset 0 0 0 2px var(--brand2); font-weight: 700; }
+  .monthTitle { font-weight: 700; color: var(--brand); margin-bottom: 8px; }
+  .calDay .x { font-size: 1.15rem; font-weight: 800; color: #064e3b; line-height: 1; }
+  @media print { header, .tabs, .noprint, footer, .toast, .overlay, #backupWarn { display: none !important; } .pages { display: block; overflow: visible; } .page { display: block; height: auto; overflow: visible; page-break-after: always; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 data-k="appTitle">আমার সঞ্চয়</h1>
+  <p data-k="tagline">প্রতিদিন একটু একটু করে, বছর শেষে বড় অঙ্ক</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true" data-i="0" data-k="tabSummary">সারাংশ</button>
+  <button class="tab" role="tab" aria-selected="false" data-i="1" data-k="tabDaily">দৈনিক জমা</button>
+  <button class="tab" role="tab" aria-selected="false" data-i="2" data-k="tabCal">ক্যালেন্ডার</button>
+  <button class="tab" role="tab" aria-selected="false" data-i="3" data-k="tabMonthly">মাসিক</button>
+  <button class="tab" role="tab" aria-selected="false" data-i="4" data-k="tabBudget">বাজেট</button>
+  <button class="tab" role="tab" aria-selected="false" data-i="5" data-k="tabSettings">সেটিংস</button>
+</nav>
+
+<main class="pages" id="pages">
+
+  <section class="page">
+    <div class="panel warn-text" id="backupWarn" hidden></div>
+    <div class="panel" id="guide" hidden>
+      <b data-k="guideTitle">স্বাগতম!</b>
+      <p class="muted" data-k="guideText">প্রতিদিন যে ঘরে টিক দেবেন, সারিটি নিজের রঙে ভরে যাবে। ব্যাকআপ ফাইল মাসে একবার ডাউনলোড করে রাখুন।</p>
+      <button class="action primary" data-k="ok" onclick="dismissGuide()">বুঝেছি</button>
+    </div>
+    <h2 data-k="summaryHead">এক নজরে</h2>
+    <div class="cards">
+      <div class="card"><div class="label" data-k="cardTotal">আজ পর্যন্ত জমা</div><div class="value" id="total">০</div></div>
+      <div class="card"><div class="label" data-k="cardDone">সম্পন্ন দিন</div><div class="value" id="doneDays">০</div></div>
+      <div class="card"><div class="label" data-k="cardToday">আজকের দিন</div><div class="value" id="todayLabel">-</div></div>
+      <div class="card"><div class="label" data-k="cardCap">দৈনিক সীমা</div><div class="value" id="capLabel">-</div></div>
+      <div class="card"><div class="label" data-k="cardEm">জরুরি তহবিল</div><div class="value" id="emergencyLabel">০</div></div>
+      <div class="card"><div class="label" data-k="cardMissed">বাকি দিনের টাকা</div><div class="value warn" id="missedLabel">০</div></div>
+      <div class="card wide">
+        <div class="label" data-k="emGoal">জরুরি তহবিলের লক্ষ্য</div>
+        <div class="bar"><div id="emBar" style="background:linear-gradient(90deg,#f59e0b,#fbbf24)"></div></div>
+        <div class="muted" id="emText"></div>
+      </div>
+      <div class="card wide">
+        <div class="label" data-k="yearGoal">বার্ষিক লক্ষ্য অর্জন</div>
+        <div class="bar"><div id="progress"></div></div>
+        <div class="muted" id="progressText"></div>
+      </div>
+    </div>
+    <div class="noprint" style="margin-top:14px"><button class="action primary" id="todayBtn" onclick="toggleToday()">আজকের টিক দিন</button></div>
+    <h2 data-k="planHead">পরিকল্পনা</h2>
+    <div class="panel"><div class="plan" id="planText"></div></div>
+  </section>
+
+  <section class="page">
+    <h2 data-k="dailyHead">দৈনিক জমার ঘর</h2>
+    <div class="noprint"><button class="action" data-k="print" onclick="window.print()">প্রিন্ট করুন</button></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th data-k="thDay">দিন</th><th data-k="thDate">তারিখ</th><th data-k="thSave">জমা</th><th data-k="thTotal">মোট</th><th data-k="thTick">টিক</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="page">
+    <h2 data-k="calHead">ক্যালেন্ডার</h2>
+    <p class="muted" data-k="calNote">টিক দেওয়া দিন রঙিন ✕ চিহ্নে দেখাবে। যেকোনো দিনে ট্যাপ করেও টিক বদলানো যাবে।</p>
+    <div id="calWrap"></div>
+  </section>
+
+  <section class="page">
+    <h2 data-k="monthlyHead">মাসিক চার্ট</h2>
+    <div class="panel">
+      <div id="chart" style="display:flex;align-items:flex-end;gap:6px;height:170px"></div>
+      <div class="muted" data-k="chartNote">সবুজ বার = জমা, ড্যাশড রেখা = পরিকল্পনা</div>
+    </div>
+    <h2 data-k="yearCompare">বছরভিত্তিক তুলনা</h2>
+    <div class="panel">
+      <div id="yearChart" style="display:flex;align-items:flex-end;gap:12px;height:150px"></div>
+      <div class="muted" data-k="yearCompareNote">প্রতি বছরের মোট জমা</div>
+    </div>
+    <h2 data-k="monthTable">মাসিক হিসাব</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th data-k="thMonth">মাস</th><th data-k="thDoneDays">টিক দেওয়া দিন</th><th data-k="thSaved">জমা</th><th data-k="thPlan">পরিকল্পনা</th></tr></thead>
+        <tbody id="monthRows"></tbody>
+      </table>
+    </div>
+    <h2 data-k="weekTable">সাপ্তাহিক হিসাব</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th data-k="thWeek">সপ্তাহ</th><th data-k="thRange">তারিখ</th><th data-k="thDoneDays">টিক দেওয়া দিন</th><th data-k="thSaved">জমা</th><th data-k="thPlan">পরিকল্পনা</th></tr></thead>
+        <tbody id="weekRows"></tbody>
+      </table>
+    </div>
+    <h2 data-k="yearHead">বার্ষিক রিপোর্ট</h2>
+    <div class="panel"><div class="plan" id="yearReport"></div></div>
+    <h2 data-k="nextHead">পরের বছরের পরিকল্পনা</h2>
+    <div class="panel">
+      <p class="muted" style="margin-top:0" data-k="nextText">নতুন বছর শুরু করলে বর্তমান বছরের হিসাব সংরক্ষিত থাকবে এবং টিক নতুন করে শুরু হবে।</p>
+      <div class="grid2">
+        <div><label data-k="nextStartLbl">নতুন বছরের শুরুর তারিখ</label><input type="date" id="nextStart"></div>
+        <div><label data-k="nextCapLbl">নতুন বছরের দৈনিক সীমা (টাকা)</label><input type="number" id="nextCap" min="1"></div>
+      </div>
+      <div class="noprint" style="margin-top:12px"><button class="action primary" id="startNewBtn" data-k="startNew" onclick="startNewYear()">নতুন বছর শুরু করুন</button></div>
+    </div>
+    <h2 data-k="histHead">আগের বছরসমূহ</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th data-k="thYear">বছর</th><th data-k="thStart">শুরু</th><th data-k="thSave">জমা</th><th data-k="thDoneDays">টিক দেওয়া দিন</th></tr></thead>
+        <tbody id="histList"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="page">
+    <h2 data-k="budgetHead">বাজেট পরিকল্পনা</h2>
+    <div class="panel">
+      <div class="grid2">
+        <div><label data-k="lSalary">মাসিক বেতন</label><input type="number" id="salary" oninput="onBudget()"></div>
+        <div><label data-k="lBonus">বোনকে দেওয়া</label><input type="number" id="bonus" oninput="onBudget()"></div>
+        <div><label data-k="lUni">ভার্সিটি খরচ</label><input type="number" id="uni" oninput="onBudget()"></div>
+        <div><label data-k="lOther">যাবতীয় খরচ</label><input type="number" id="other" oninput="onBudget()"></div>
+        <div><label data-k="lFood">খাওয়া ও ফান্ড</label><input type="number" id="food" oninput="onBudget()"></div>
+      </div>
+      <div class="result" id="budgetResult"></div>
+      <div class="noprint" style="margin-top:10px"><button class="action primary" data-k="suggest" onclick="applySuggested()">পরামর্শ সীমা প্রয়োগ করুন</button></div>
+    </div>
+  </section>
+
+  <section class="page">
+    <h2 data-k="settingsHead">সেটিংস</h2>
+    <div class="panel">
+      <div class="grid2">
+        <div><label data-k="lStart">শুরুর তারিখ (দিন ১)</label><input type="date" id="startDate"></div>
+        <div><label data-k="lCap">দৈনিক সর্বোচ্চ সীমা (টাকা)</label><input type="number" id="cap" min="1"></div>
+        <div><label data-k="lEm">জরুরি তহবিল (টাকা)</label><input type="number" id="emergency" min="0"></div>
+        <div><label data-k="lEmGoal">জরুরি তহবিলের লক্ষ্য (টাকা)</label><input type="number" id="emGoal" min="1"></div>
+        <div style="grid-column:1/-1"><label data-k="lLang">ভাষা</label>
+          <select id="lang" onchange="setLang(this.value)">
+            <option value="bn">বাংলা</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
+      <div class="noprint" style="margin-top:12px"><button class="action primary" data-k="save" onclick="saveSettings()">সেটিংস সেভ করুন</button></div>
+    </div>
+
+    <h2 data-k="backupHead">ব্যাকআপ ও এক্সপোর্ট</h2>
+    <div class="panel">
+      <p class="muted" style="margin-top:0" data-k="backupText">ফোন বদলালে বা ব্রাউজার মুছে গেলে ব্যাকআপ ফাইল থেকে সব তথ্য ফিরিয়ে আনা যাবে।</p>
+      <p class="muted" data-k="offlineText">অফলাইনে ব্যবহার: ডাউনলোড করা ফাইলটি ফোনে সেভ করে Chrome-এ খুলুন।</p>
+      <div class="noprint">
+        <button class="action primary" data-k="backup" onclick="exportBackup()">ব্যাকআপ ডাউনলোড</button>
+        <button class="action" data-k="restore" onclick="document.getElementById('restoreFile').click()">ব্যাকআপ থেকে ফিরিয়ে আনুন</button>
+        <button class="action" data-k="csv" onclick="exportCsv()">CSV ডাউনলোড</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden onchange="importBackup(event)">
+      </div>
+    </div>
+
+    <h2 data-k="pinHead">গোপনীয়তার পিন</h2>
+    <div class="panel">
+      <p class="muted" style="margin-top:0" data-k="pinText">অ্যাপ খোলার সময় এই পিন চাইবে।</p>
+      <label data-k="pinLabel">নতুন পিন (৪ সংখ্যা)</label>
+      <input type="password" inputmode="numeric" maxlength="4" id="pinNew" style="margin-bottom:8px">
+      <div class="noprint">
+        <button class="action primary" data-k="setPin" onclick="setPin()">পিন সেট করুন</button>
+        <button class="action" data-k="clearPin" onclick="clearPin()">পিন সরান</button>
+      </div>
+    </div>
+
+    <h2 data-k="versionHead">অ্যাপ সংস্করণ</h2>
+    <div class="panel">
+      <b>v4.1</b>
+      <p class="muted" data-k="versionText">লিংকের পেজ সবসময় নতুন ভার্সনে থাকে। অফলাইন ফাইল পুরোনো মনে হলে লিংক থেকে নতুন ফাইল ডাউনলোড করুন।</p>
+      <div class="noprint"><a class="action primary" style="display:inline-block;text-decoration:none" href="https://claude.ai/artifact/4uexDndrLbaBXKxM7eJ6He" target="_blank" rel="noopener" data-k="updateLink">নতুন ভার্সন দেখুন</a></div>
+    </div>
+    <h2 data-k="dangerHead">বিপজ্জনক এলাকা</h2>
+    <div class="panel">
+      <p class="muted" style="margin-top:0" data-k="dangerText">এটি এই ফোনের সব টিক, বাজেট ও সেটিংস মুছে দেবে।</p>
+      <div class="noprint"><button class="action danger" id="resetBtn" data-k="reset" onclick="resetData()">সব তথ্য মুছুন</button></div>
+    </div>
+    <footer data-k="footer">তৈরি করেছেন মোহরম আলি সৌরভ · আমার সঞ্চয় v4.1</footer>
+  </section>
+
+</main>
+
+<div id="confirmBox" class="overlay" hidden>
+  <div class="modal">
+    <p id="confirmText"></p>
+    <button class="action primary" id="confYes" data-k="yes" onclick="confirmYes()">হ্যাঁ, সরান</button>
+    <button class="action" id="confNo" data-k="no" onclick="confirmNo()">না</button>
+  </div>
+</div>
+
+<div id="lock" class="overlay" hidden>
+  <div class="modal">
+    <p><b data-k="lockTitle">পিন লিখুন</b></p>
+    <input type="password" inputmode="numeric" maxlength="4" id="pinInput" style="margin-bottom:8px">
+    <div class="warn-text" id="lockMsg"></div>
+    <button class="action primary" id="unlockBtn" data-k="unlock" onclick="unlock()">খুলুন</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const DAYS = 365;
+const MONTHS_BN = ["জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"];
+const MONTHS_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const T = {
+  bn: { appTitle:"আমার সঞ্চয়", tagline:"প্রতিদিন একটু একটু করে, বছর শেষে বড় অঙ্ক", tabSummary:"সারাংশ", tabDaily:"দৈনিক জমা", tabMonthly:"মাসিক", tabBudget:"বাজেট", tabSettings:"সেটিংস",
+    guideTitle:"স্বাগতম!", guideText:"প্রতিদিন যে ঘরে টিক দেবেন, সারিটি নিজের রঙে ভরে যাবে। ব্যাকআপ ফাইল মাসে একবার ডাউনলোড করে রাখুন।", ok:"বুঝেছি",
+    summaryHead:"এক নজরে", cardTotal:"আজ পর্যন্ত জমা", cardDone:"সম্পন্ন দিন", cardToday:"আজকের দিন", cardCap:"দৈনিক সীমা", cardEm:"জরুরি তহবিল", cardMissed:"বাকি দিনের টাকা",
+    emGoal:"জরুরি তহবিলের লক্ষ্য", yearGoal:"বার্ষিক লক্ষ্য অর্জন", planHead:"পরিকল্পনা", toggleIn:"আজকের টিক দিন", toggleOut:"আজকের টিক বাতিল করুন",
+    dailyHead:"দৈনিক জমার ঘর", print:"প্রিন্ট করুন", thDay:"দিন", thDate:"তারিখ", thSave:"জমা", thTotal:"মোট", thTick:"টিক", today:"আজ",
+    monthlyHead:"মাসিক চার্ট", chartNote:"সবুজ বার = জমা, ড্যাশড রেখা = পরিকল্পনা", monthTable:"মাসিক হিসাব", thMonth:"মাস", thDoneDays:"টিক দেওয়া দিন", thSaved:"জমা", thPlan:"পরিকল্পনা",
+    weekTable:"সাপ্তাহিক হিসাব", thWeek:"সপ্তাহ", thRange:"তারিখ", yearHead:"বার্ষিক রিপোর্ট",
+    budgetHead:"বাজেট পরিকল্পনা", lSalary:"মাসিক বেতন", lBonus:"বোনকে দেওয়া", lUni:"ভার্সিটি খরচ", lOther:"যাবতীয় খরচ", lFood:"খাওয়া ও ফান্ড", suggest:"পরামর্শ সীমা প্রয়োগ করুন",
+    settingsHead:"সেটিংস", lStart:"শুরুর তারিখ (দিন ১)", lCap:"দৈনিক সর্বোচ্চ সীমা (টাকা)", lEm:"জরুরি তহবিল (টাকা)", lEmGoal:"জরুরি তহবিলের লক্ষ্য (টাকা)", lLang:"ভাষা", save:"সেটিংস সেভ করুন",
+    backupHead:"ব্যাকআপ ও এক্সপোর্ট", backupText:"ফোন বদলালে বা ব্রাউজার মুছে গেলে ব্যাকআপ ফাইল থেকে সব তথ্য ফিরিয়ে আনা যাবে।", backup:"ব্যাকআপ ডাউনলোড", restore:"ব্যাকআপ থেকে ফিরিয়ে আনুন", csv:"CSV ডাউনলোড",
+    pinHead:"গোপনীয়তার পিন", pinText:"অ্যাপ খোলার সময় এই পিন চাইবে।", pinLabel:"নতুন পিন (৪ সংখ্যা)", setPin:"পিন সেট করুন", clearPin:"পিন সরান",
+    dangerHead:"বিপজ্জনক এলাকা", dangerText:"এটি এই ফোনের সব টিক, বাজেট ও সেটিংস মুছে দেবে।", reset:"সব তথ্য মুছুন", resetAgain:"নিশ্চিত করতে আবার চাপুন",
+    footer:"তৈরি করেছেন মোহরম আলি সৌরভ · আমার সঞ্চয় v4.1",
+    confirmUntick:"এই দিনের টিক সরাবেন? জমার হিসাব বদলে যাবে।", yes:"হ্যাঁ, সরান", no:"না",
+    lockTitle:"পিন লিখুন", unlock:"খুলুন", wrongPin:"পিন ভুল হয়েছে।",
+    saved:"সেভ হয়েছে।", pinSaved:"পিন সেট হয়েছে।", pinCleared:"পিন সরানো হয়েছে।", pinInvalid:"পিন ৪ সংখ্যার হতে হবে।",
+    backupDone:"ব্যাকআপ সেভ হয়েছে।", backupFail:"ব্যাকআপ সেভ হয়নি।", backupOff:"এই পেজে ডাউনলোড এখন চালু নেই।", restoreDone:"ব্যাকআপ থেকে তথ্য ফিরে এসেছে।", restoreBad:"এই ফাইলটি সঠিক ব্যাকআপ নয়।", csvDone:"CSV ফাইল তৈরি হয়েছে।",
+    resetDone:"সব তথ্য মুছে ফেলা হয়েছে।", week:"সপ্তাহ",
+    daysLeft:"বাকি দিন", yearEnd:"বছর শেষ", startLbl:"দিন ১ শুরু", missedNote:"মিস হওয়া দিনের টাকা পরে টিক দিয়ে যোগ করা যাবে; এখন বাকি আছে",
+    goalText:"লক্ষ্য", ofTarget:"মধ্যে", pctDone:"% জমা হয়েছে", emHave:"জমা আছে", emOf:"লক্ষ্যের মধ্যে",
+    budLeft:"মাসে বাকি থাকে", budDaily:"বাজেট অনুযায়ী দৈনিক সম্ভাব্য জমা", curCap:"বর্তমান দৈনিক সীমা", overspend:"খরচ বেতনের চেয়ে বেশি হয়ে যাচ্ছে।",
+    yrSaved:"মোট জমা", yrDone:"মোট টিক দেওয়া দিন", yrMissed:"বাকি দিন", yrAvg:"টিক দেওয়া দিনে গড় জমা", yrBest:"সবচেয়ে বেশি জমা মাস", yrNext:"পরের বছরের জন্য একই পদ্ধতি চালাতে চাইলে সেটিংসে শুরুর তারিখ বদলান।",
+    tickDay:"দিন", tickLabel:"টিক",
+    nextHead:"পরের বছরের পরিকল্পনা", nextText:"নতুন বছর শুরু করলে বর্তমান বছরের হিসাব সংরক্ষিত থাকবে এবং টিক নতুন করে শুরু হবে।", nextStartLbl:"নতুন বছরের শুরুর তারিখ", nextCapLbl:"নতুন বছরের দৈনিক সীমা (টাকা)", startNew:"নতুন বছর শুরু করুন", startNewAgain:"নিশ্চিত করতে আবার চাপুন", histHead:"আগের বছরসমূহ", thYear:"বছর", thStart:"শুরু", noHist:"এখনো কোনো আগের বছর নেই।", tabCal:"ক্যালেন্ডার", versionHead:"অ্যাপ সংস্করণ", versionText:"লিংকের পেজ সবসময় নতুন ভার্সনে থাকে। অফলাইন ফাইল পুরোনো মনে হলে লিংক থেকে নতুন ফাইল ডাউনলোড করুন।", updateLink:"নতুন ভার্সন দেখুন", calHead:"ক্যালেন্ডার", calNote:"টিক দেওয়া দিন রঙিন ✕ চিহ্নে দেখাবে। যেকোনো দিনে ট্যাপ করেও টিক বদলানো যাবে।", newYearDone:"নতুন বছর শুরু হয়েছে।", backupNever:"এখনো কোনো ব্যাকআপ নেওয়া হয়নি। এখনই ব্যাকআপ ডাউনলোড করে রাখুন।", backupOld:"শেষ ব্যাকআপ {n} দিন আগে নেওয়া হয়েছে। নতুন ব্যাকআপ নিন।", offlineText:"অফলাইনে ব্যবহার: ডাউনলোড করা ফাইলটি (আমার সঞ্চয়.html) ফোনে সেভ করে Chrome-এ খুলুন। ইন্টারনেট ছাড়াই চলবে।", yearCompare:"বছরভিত্তিক তুলনা", yearCompareNote:"প্রতি বছরের মোট জমা"
+  },
+  en: { appTitle:"Amar Sanchay", tagline:"A little every day, a big sum by year end", tabSummary:"Summary", tabDaily:"Daily", tabMonthly:"Monthly", tabBudget:"Budget", tabSettings:"Settings",
+    guideTitle:"Welcome!", guideText:"Tick a day and its row fills with its own color. Download a backup file once a month.", ok:"Got it",
+    summaryHead:"At a glance", cardTotal:"Saved so far", cardDone:"Days completed", cardToday:"Today", cardCap:"Daily cap", cardEm:"Emergency fund", cardMissed:"Pending from missed days",
+    emGoal:"Emergency fund goal", yearGoal:"Yearly goal progress", planHead:"Plan", toggleIn:"Tick today", toggleOut:"Untick today",
+    dailyHead:"Daily savings", print:"Print", thDay:"Day", thDate:"Date", thSave:"Save", thTotal:"Total", thTick:"Tick", today:"Today",
+    monthlyHead:"Monthly chart", chartNote:"Green bar = saved, dashed line = plan", monthTable:"Monthly summary", thMonth:"Month", thDoneDays:"Days ticked", thSaved:"Saved", thPlan:"Plan",
+    weekTable:"Weekly summary", thWeek:"Week", thRange:"Dates", yearHead:"Year report",
+    budgetHead:"Budget plan", lSalary:"Monthly salary", lBonus:"Support for sister", lUni:"University cost", lOther:"Other expenses", lFood:"Food and fund", suggest:"Apply suggested cap",
+    settingsHead:"Settings", lStart:"Start date (day 1)", lCap:"Daily maximum cap (taka)", lEm:"Emergency fund (taka)", lEmGoal:"Emergency fund goal (taka)", lLang:"Language", save:"Save settings",
+    backupHead:"Backup and export", backupText:"If you change phones or clear the browser, restore everything from a backup file.", backup:"Download backup", restore:"Restore from backup", csv:"Download CSV",
+    pinHead:"Privacy PIN", pinText:"Asks for this PIN when the app opens.", pinLabel:"New PIN (4 digits)", setPin:"Set PIN", clearPin:"Remove PIN",
+    dangerHead:"Danger zone", dangerText:"This erases all ticks, budget and settings on this phone.", reset:"Erase everything", resetAgain:"Tap again to confirm",
+    footer:"Created by Mohorom Ali Sourov · Amar Sanchay v4.1",
+    confirmUntick:"Untick this day? The savings total will change.", yes:"Yes, untick", no:"No",
+    lockTitle:"Enter PIN", unlock:"Unlock", wrongPin:"Wrong PIN.",
+    saved:"Saved.", pinSaved:"PIN set.", pinCleared:"PIN removed.", pinInvalid:"PIN must be 4 digits.",
+    backupDone:"Backup saved.", backupFail:"Backup could not be saved.", backupOff:"Downloads are not available on this page.", restoreDone:"Data restored from backup.", restoreBad:"This is not a valid backup file.", csvDone:"CSV file created.",
+    resetDone:"All data erased.", week:"Week",
+    daysLeft:"Days left", yearEnd:"Year ends", startLbl:"Day 1 starts", missedNote:"Missed days can be ticked later; pending now is",
+    goalText:"Goal", ofTarget:"of", pctDone:"% saved", emHave:"saved", emOf:"of goal",
+    budLeft:"Left each month", budDaily:"Suggested daily saving from budget", curCap:"Current daily cap", overspend:"Expenses are more than your salary.",
+    yrSaved:"Total saved", yrDone:"Total days ticked", yrMissed:"Days not ticked", yrAvg:"Average on ticked days", yrBest:"Best saving month", yrNext:"To run the same plan next year, change the start date in Settings.",
+    tickDay:"Day", tickLabel:"Tick",
+    nextHead:"Next year's plan", nextText:"Starting a new year keeps this year's record and restarts ticks from day 1.", nextStartLbl:"New year start date", nextCapLbl:"New year daily cap (taka)", startNew:"Start new year", startNewAgain:"Tap again to confirm", histHead:"Past years", thYear:"Year", thStart:"Start", noHist:"No past years yet.", tabCal:"Calendar", versionHead:"App version", versionText:"The link always runs the latest version. If your offline file feels old, download a fresh copy from the link.", updateLink:"Check latest version", calHead:"Calendar", calNote:"Ticked days show a colored ✕. Tap any day to tick or untick it.", newYearDone:"New year started.", backupNever:"No backup yet. Download one now.", backupOld:"Last backup was {n} days ago. Please make a new one.", offlineText:"Offline use: save the downloaded file (Amar Sanchay.html) on your phone and open it in Chrome. It works without internet.", yearCompare:"Year comparison", yearCompareNote:"Total saved per year"
+  }
+};
+
+const DEFAULT = {
+  v: 4, checked: [], frozen: {}, start: "2026-12-27", cap: 150, emergency: 0, emergencyGoal: 10000,
+  guideDone: false, lang: "bn", pin: "", history: [], lastBackup: "",
+  budget: { salary: 24000, bonus: 6000, uni: 8000, other: 2000, food: 2000 }
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let state = load();
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem("sc-state") || "null");
+    if (s && (s.v === 3 || s.v === 4)) return Object.assign(clone(DEFAULT), s, { v: 4 });
+  } catch (e) {}
+  return clone(DEFAULT);
+}
+function persist() { try { localStorage.setItem("sc-state", JSON.stringify(state)); } catch (e) {} }
+
+const t = k => (T[state.lang] && T[state.lang][k]) || T.bn[k] || k;
+const bn = n => { const s = String(n); return state.lang === "en" ? s : s.replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]); };
+const fmt = n => bn(Math.round(n).toLocaleString("en-US"));
+const months = () => state.lang === "en" ? MONTHS_EN : MONTHS_BN;
+const startDate = () => { const [y, m, d] = state.start.split("-").map(Number); return new Date(y, m - 1, d); };
+const dateFor = day => { const d = startDate(); d.setDate(d.getDate() + day - 1); return d; };
+const fmtDate = d => bn(d.getDate()) + " " + months()[d.getMonth()] + " " + bn(d.getFullYear());
+const amountFor = day => Math.min(day, state.cap);
+const savedFor = day => state.checked.includes(day) ? (state.frozen[day] != null ? state.frozen[day] : amountFor(day)) : 0;
+const dayColor = day => `hsl(${Math.round((day * 137.508) % 360)}, 65%, 90%)`;
+function buildCalendar() {
+  const wrap = document.getElementById("calWrap");
+  const wd = state.lang === "en" ? ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"] : ["রবি","সোম","মঙ্গল","বুধ","বৃহ","শুক্র","শনি"];
+  const groups = {}, order = [];
+  for (let day = 1; day <= DAYS; day++) {
+    const d = dateFor(day);
+    const key = d.getFullYear() * 12 + d.getMonth();
+    if (!groups[key]) { groups[key] = { d, days: [] }; order.push(key); }
+    groups[key].days.push(day);
+  }
+  const today = todayIndex();
+  wrap.innerHTML = order.map(k => {
+    const g = groups[k];
+    const pad = new Date(g.d.getFullYear(), g.d.getMonth(), 1).getDay();
+    let html = `<div class="panel"><div class="monthTitle">${months()[g.d.getMonth()]} ${bn(g.d.getFullYear())}</div><div class="calGrid">`;
+    html += wd.map(w => `<div class="wd">${w}</div>`).join("");
+    for (let i = 0; i < pad; i++) html += `<div></div>`;
+    g.days.forEach(day => {
+      const dd = dateFor(day);
+      const on = state.checked.includes(day);
+      const style = on ? `background:${dayColor(day)};color:#064e3b;font-weight:700` : "";
+      const inner = on ? `<span class="x">✕</span><small>${bn(day)}</small>` : `${bn(dd.getDate())}<small>${bn(day)}</small>`;
+      html += `<button class="calDay${on ? " on" : ""}${day === today ? " tod" : ""}" style="${style}" data-day="${day}">${inner}</button>`;
+    });
+    return html + `</div></div>`;
+  }).join("");
+}
+document.getElementById("calWrap").addEventListener("click", e => {
+  const b = e.target.closest(".calDay");
+  if (!b) return;
+  const day = Number(b.dataset.day);
+  if (state.checked.includes(day)) askUntick(day);
+  else { setChecked(day, true); syncRow(); refresh(); }
+});
+
+function todayIndex() {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const s = startDate(); s.setHours(0, 0, 0, 0);
+  return Math.min(Math.max(Math.floor((now - s) / 86400000) + 1, 1), DAYS);
+}
+
+function setChecked(day, on) {
+  const set = new Set(state.checked);
+  if (on) { set.add(day); state.frozen[day] = amountFor(day); }
+  else { set.delete(day); delete state.frozen[day]; }
+  state.checked = [...set];
+  persist();
+}
+
+function applyLang() {
+  document.documentElement.lang = state.lang === "en" ? "en" : "bn";
+  document.querySelectorAll("[data-k]").forEach(el => { el.textContent = t(el.dataset.k); });
+  document.getElementById("lang").value = state.lang;
+  document.getElementById("todayBtn").textContent = t("toggleIn");
+  document.getElementById("confirmText").textContent = t("confirmUntick");
+}
+
+function applyRow(tr, on) {
+  const day = Number(tr.dataset.day);
+  tr.style.setProperty("--rowc", dayColor(day));
+  tr.classList.toggle("done-row", on);
+  tr.classList.toggle("missed", !on && day < todayIndex());
+  tr.querySelector(".done").checked = on;
+}
+
+function buildRows() {
+  const rowsEl = document.getElementById("rows");
+  rowsEl.innerHTML = "";
+  const today = todayIndex();
+  let cumulative = 0;
+  for (let day = 1; day <= DAYS; day++) {
+    const amt = amountFor(day);
+    cumulative += amt;
+    const d = dateFor(day);
+    const tr = document.createElement("tr");
+    tr.dataset.day = day;
+    if (day % 7 === 0) tr.classList.add("week-end");
+    if (day === today) tr.classList.add("today");
+    tr.innerHTML = `<td>${bn(day)}</td>
+      <td>${fmtDate(d)}${day === today ? ` <span class="badge">${t("today")}</span>` : ""}</td>
+      <td class="num">${bn(amt)}</td>
+      <td class="num">${bn(cumulative)}</td>
+      <td><input type="checkbox" class="done" aria-label="${t("tickDay")} ${bn(day)} ${t("tickLabel")}"></td>`;
+    rowsEl.appendChild(tr);
+    applyRow(tr, state.checked.includes(day));
+  }
+}
+
+let pendingUntick = null;
+function askUntick(day) {
+  pendingUntick = day;
+  document.getElementById("confirmBox").hidden = false;
+}
+function confirmYes() {
+  if (pendingUntick != null) { setChecked(pendingUntick, false); pendingUntick = null; }
+  document.getElementById("confirmBox").hidden = true;
+  syncRow(); refresh();
+}
+function confirmNo() {
+  pendingUntick = null;
+  document.getElementById("confirmBox").hidden = true;
+  syncRow();
+}
+function syncRow() {
+  document.querySelectorAll("#rows tr").forEach(tr => applyRow(tr, state.checked.includes(Number(tr.dataset.day))));
+}
+
+document.getElementById("rows").addEventListener("change", e => {
+  if (!e.target.classList.contains("done")) return;
+  const day = Number(e.target.closest("tr").dataset.day);
+  if (e.target.checked) { setChecked(day, true); syncRow(); refresh(); }
+  else { e.target.checked = true; askUntick(day); }
+});
+
+function toggleToday() {
+  const day = todayIndex();
+  if (state.checked.includes(day)) askUntick(day);
+  else { setChecked(day, true); syncRow(); refresh(); }
+}
+
+function refresh() {
+  const today = todayIndex();
+  const checked = new Set(state.checked);
+  let total = 0, done = 0, missed = 0;
+  const monthly = {}, order = [];
+  const weeks = [];
+  for (let day = 1; day <= DAYS; day++) {
+    const d = dateFor(day);
+    const key = d.getFullYear() * 12 + d.getMonth();
+    if (!monthly[key]) { monthly[key] = { name: months()[d.getMonth()] + " " + bn(d.getFullYear()), short: months()[d.getMonth()].slice(0, 3), days: 0, done: 0, saved: 0, plan: 0 }; order.push(key); }
+    const m = monthly[key];
+    m.days++; m.plan += amountFor(day);
+    if (checked.has(day)) { const v = savedFor(day); total += v; done++; m.done++; m.saved += v; }
+    else if (day < today) missed += amountFor(day);
+    const w = Math.floor((day - 1) / 7);
+    if (!weeks[w]) weeks[w] = { first: day, last: day, done: 0, saved: 0, plan: 0 };
+    weeks[w].last = day; weeks[w].plan += amountFor(day);
+    if (checked.has(day)) { weeks[w].done++; weeks[w].saved += savedFor(day); }
+  }
+  const target = (() => { let x = 0; for (let d = 1; d <= DAYS; d++) x += amountFor(d); return x; })();
+
+  document.getElementById("total").textContent = fmt(total) + " " + (state.lang === "en" ? "" : "টাকা");
+  document.getElementById("doneDays").textContent = bn(done) + " / " + bn(DAYS);
+  document.getElementById("todayLabel").textContent = bn(today) + " / " + bn(DAYS);
+  document.getElementById("capLabel").textContent = bn(state.cap);
+  document.getElementById("emergencyLabel").textContent = fmt(state.emergency);
+  document.getElementById("missedLabel").textContent = fmt(missed);
+
+  const eg = Math.max(state.emergencyGoal || 0, 1);
+  const ep = Math.min(100, (state.emergency / eg) * 100);
+  document.getElementById("emBar").style.width = ep.toFixed(1) + "%";
+  document.getElementById("emText").textContent = `${t("goalText")} ${fmt(state.emergencyGoal)} · ${fmt(state.emergency)} ${t("emHave")} (${bn(ep.toFixed(0))}%)`;
+
+  const pct = target ? (total / target) * 100 : 0;
+  document.getElementById("progress").style.width = pct.toFixed(1) + "%";
+  document.getElementById("progressText").textContent = `${t("goalText")} ${fmt(target)} · ${bn(pct.toFixed(1))}%`;
+
+  const yearEnd = dateFor(DAYS);
+  document.getElementById("planText").innerHTML =
+    `${t("startLbl")}: <b>${fmtDate(startDate())}</b><br>` +
+    `${t("yearEnd")}: <b>${fmtDate(yearEnd)}</b><br>` +
+    `${t("daysLeft")}: <b>${bn(Math.max(DAYS - today + 1, 0))}</b><br>` +
+    `${t("missedNote")} <b>${fmt(missed)}</b>`;
+
+  const maxPlan = Math.max(1, ...order.map(k => monthly[k].plan));
+  document.getElementById("chart").innerHTML = order.map(k => {
+    const m = monthly[k];
+    const h = Math.max(4, Math.round((m.saved / maxPlan) * 130));
+    const ph = Math.round((m.plan / maxPlan) * 130);
+    return `<div style="flex:1;text-align:center;font-size:.65rem;color:var(--muted)">
+      <div style="position:relative;height:130px;display:flex;align-items:flex-end;justify-content:center">
+        <div style="position:absolute;bottom:0;width:100%;height:${ph}px;border:1px dashed var(--line);border-bottom:none;border-radius:6px 6px 0 0"></div>
+        <div style="width:70%;height:${h}px;background:linear-gradient(var(--accent),var(--brand2));border-radius:6px 6px 0 0"></div>
+      </div>${m.short}</div>`;
+  }).join("");
+
+  document.getElementById("monthRows").innerHTML = order.map(k => {
+    const m = monthly[k];
+    return `<tr><td>${m.name}</td><td>${bn(m.done)} / ${bn(m.days)}</td><td class="num">${fmt(m.saved)}</td><td class="num">${fmt(m.plan)}</td></tr>`;
+  }).join("");
+
+  document.getElementById("weekRows").innerHTML = weeks.map((w, i) => {
+    const a = dateFor(w.first), b = dateFor(w.last);
+    return `<tr><td>${bn(i + 1)}</td><td>${bn(a.getDate())} ${months()[a.getMonth()].slice(0,3)} – ${bn(b.getDate())} ${months()[b.getMonth()].slice(0,3)}</td><td>${bn(w.done)} / ${bn(w.last - w.first + 1)}</td><td class="num">${fmt(w.saved)}</td><td class="num">${fmt(w.plan)}</td></tr>`;
+  }).join("");
+
+  const bestKey = order.reduce((best, k) => (best === null || monthly[k].saved > monthly[best].saved ? k : best), null);
+  const avg = done ? total / done : 0;
+  document.getElementById("yearReport").innerHTML =
+    `${t("yrSaved")}: <b>${fmt(total)}</b><br>` +
+    `${t("yrDone")}: <b>${bn(done)}</b><br>` +
+    `${t("yrMissed")}: <b>${bn(Math.max(today - 1 - done, 0))}</b><br>` +
+    `${t("yrAvg")}: <b>${fmt(avg)}</b><br>` +
+    `${t("yrBest")}: <b>${bestKey !== null ? monthly[bestKey].name : "—"}</b><br>` +
+    `<span class="muted">${t("yrNext")}</span>`;
+
+  document.getElementById("histList").innerHTML = state.history.length
+    ? state.history.map(h => `<tr><td>${bn(h.year)}</td><td>${bn(h.start)}</td><td class="num">${fmt(h.total)}</td><td>${bn(h.done)} / ${bn(DAYS)}</td></tr>`).join("")
+    : `<tr><td colspan="4">${t("noHist")}</td></tr>`;
+  const bw = document.getElementById("backupWarn");
+  if (!state.lastBackup) { bw.textContent = t("backupNever"); bw.hidden = false; }
+  else if (daysSince(state.lastBackup) > 30) { bw.textContent = t("backupOld").replace("{n}", bn(daysSince(state.lastBackup))); bw.hidden = false; }
+  else bw.hidden = true;
+
+  const yearItems = state.history.map(h => ({ label: bn(h.year), v: h.total }))
+    .concat([{ label: bn(startDate().getFullYear()), v: total }]);
+  const maxY = Math.max(1, ...yearItems.map(y => y.v));
+  document.getElementById("yearChart").innerHTML = yearItems.map(y =>
+    `<div style="flex:1;text-align:center;font-size:.7rem;color:var(--muted)">
+      <div style="height:120px;display:flex;align-items:flex-end;justify-content:center">
+        <div style="width:60%;height:${Math.max(4, Math.round((y.v / maxY) * 120))}px;background:linear-gradient(var(--accent),var(--brand2));border-radius:6px 6px 0 0"></div>
+      </div>${y.label}<div style="color:var(--text);font-weight:700">${fmt(y.v)}</div></div>`).join("");
+
+  document.getElementById("todayBtn").textContent = checked.has(today) ? t("toggleOut") : t("toggleIn");
+  if (!state.guideDone) document.getElementById("guide").hidden = false;
+  syncRow();
+  buildCalendar();
+}
+
+function budgetInputs() {
+  const v = id => Number(document.getElementById(id).value) || 0;
+  return { salary: v("salary"), bonus: v("bonus"), uni: v("uni"), other: v("other"), food: v("food") };
+}
+function suggestedCap(b) {
+  const left = b.salary - b.food - b.bonus - b.uni - b.other;
+  return { left, daily: Math.max(Math.floor(Math.max(left, 0) / 30), 1) };
+}
+function onBudget() {
+  const b = budgetInputs();
+  state.budget = b; persist();
+  const { left, daily } = suggestedCap(b);
+  const warn = left < 0 ? `<div class="warn-text">${t("overspend")}</div>` : "";
+  document.getElementById("budgetResult").innerHTML =
+    `${t("budLeft")}: <b>${fmt(left)}</b><br>` +
+    `${t("budDaily")}: <b>${fmt(daily)}</b><br>` +
+    `${t("curCap")}: <b>${bn(state.cap)}</b>` + warn;
+}
+function applySuggested() {
+  const { daily } = suggestedCap(budgetInputs());
+  state.cap = Math.min(daily, 150); persist();
+  document.getElementById("cap").value = state.cap;
+  buildRows(); refresh(); onBudget();
+}
+
+function loadSettingsUI() {
+  document.getElementById("startDate").value = state.start;
+  document.getElementById("cap").value = state.cap;
+  document.getElementById("emergency").value = state.emergency;
+  document.getElementById("emGoal").value = state.emergencyGoal;
+  ["salary","bonus","uni","other","food"].forEach(k => document.getElementById(k).value = state.budget[k]);
+}
+function saveSettings() {
+  state.start = document.getElementById("startDate").value || DEFAULT.start;
+  state.cap = Math.max(Number(document.getElementById("cap").value) || 0, 1);
+  state.emergency = Math.max(Number(document.getElementById("emergency").value) || 0, 0);
+  state.emergencyGoal = Math.max(Number(document.getElementById("emGoal").value) || 0, 1);
+  persist(); buildRows(); refresh(); note("saved");
+}
+function setLang(v) {
+  state.lang = v === "en" ? "en" : "bn"; persist();
+  applyLang(); buildRows(); refresh(); onBudget();
+}
+
+function note(k) {
+  const el = document.getElementById("toast");
+  el.textContent = t(k); el.hidden = false;
+  clearTimeout(note._h);
+  note._h = setTimeout(() => el.hidden = true, 2600);
+}
+async function saveFile(filename, data, okKey) {
+  let dl = null;
+  try { dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { dl = null; }
+  if (!dl) {
+    try {
+      const blob = new Blob([data], { type: filename.endsWith(".csv") ? "text/csv;charset=utf-8" : "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      note(okKey);
+    } catch (e) { note("backupFail"); }
+    return;
+  }
+  try { await dl.save({ filename, data }); note(okKey); }
+  catch (e) { note("backupFail"); }
+}
+const todayIso = () => { const n = new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); };
+const daysSince = iso => { const [y, m, d] = iso.split("-").map(Number); return Math.floor((Date.now() - new Date(y, m - 1, d)) / 86400000); };
+function exportBackup() {
+  state.lastBackup = todayIso(); persist();
+  return saveFile("আমার-সঞ্চয়-ব্যাকআপ.json", JSON.stringify(state, null, 2), "backupDone");
+}
+function exportCsv() {
+  const rows = ["Day,Date,Planned,Saved,Ticked"];
+  for (let day = 1; day <= DAYS; day++) {
+    const d = dateFor(day);
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    rows.push([day, iso, amountFor(day), savedFor(day), state.checked.includes(day) ? "yes" : "no"].join(","));
+  }
+  return saveFile("আমার-সঞ্চয়.csv", "\uFEFF" + rows.join("\n"), "csvDone");
+}
+function importBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const s = JSON.parse(reader.result);
+      if (!Array.isArray(s.checked) || !s.start) throw new Error("bad");
+      state = Object.assign(clone(DEFAULT), s, { v: 4 });
+      persist(); applyLang(); loadSettingsUI(); buildRows(); refresh(); onBudget();
+      note("restoreDone");
+    } catch (err) { note("restoreBad"); }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+}
+
+function setPin() {
+  const v = document.getElementById("pinNew").value.trim();
+  if (!/^\d{4}$/.test(v)) { note("pinInvalid"); return; }
+  state.pin = v; persist(); document.getElementById("pinNew").value = ""; note("pinSaved");
+}
+function clearPin() {
+  state.pin = ""; persist(); document.getElementById("pinNew").value = ""; note("pinCleared");
+}
+function unlock() {
+  if (document.getElementById("pinInput").value === state.pin) {
+    document.getElementById("lock").hidden = true;
+  } else {
+    document.getElementById("lockMsg").textContent = t("wrongPin");
+    document.getElementById("pinInput").value = "";
+  }
+}
+
+let resetArmed = false;
+function resetData() {
+  const b = document.getElementById("resetBtn");
+  if (!resetArmed) { resetArmed = true; b.textContent = t("resetAgain"); setTimeout(() => { resetArmed = false; b.textContent = t("reset"); }, 4000); return; }
+  resetArmed = false;
+  try { localStorage.removeItem("sc-state"); } catch (e) {}
+  state = clone(DEFAULT);
+  applyLang(); loadSettingsUI(); buildRows(); refresh(); onBudget();
+  b.textContent = t("reset");
+  note("resetDone");
+}
+
+let nyArmed = false;
+function startNewYear() {
+  const b = document.getElementById("startNewBtn");
+  if (!nyArmed) {
+    nyArmed = true; b.textContent = t("startNewAgain");
+    setTimeout(() => { nyArmed = false; b.textContent = t("startNew"); }, 4000);
+    return;
+  }
+  nyArmed = false;
+  const total = state.checked.reduce((sum, d) => sum + savedFor(d), 0);
+  state.history.push({ year: startDate().getFullYear(), start: state.start, total, done: state.checked.length, cap: state.cap });
+  state.start = document.getElementById("nextStart").value || state.start;
+  state.cap = Math.max(Number(document.getElementById("nextCap").value) || state.cap, 1);
+  state.checked = []; state.frozen = {};
+  persist(); buildRows(); refresh(); note("newYearDone");
+}
+
+function dismissGuide() {
+  state.guideDone = true; persist();
+  document.getElementById("guide").hidden = true;
+}
+
+// Swipeable pages + tab sync
+const pagesEl = document.getElementById("pages");
+const tabs = document.querySelectorAll(".tab");
+function goTo(i) { pagesEl.scrollTo({ left: i * pagesEl.clientWidth, behavior: "smooth" }); }
+tabs.forEach(tab => tab.addEventListener("click", () => goTo(Number(tab.dataset.i))));
+pagesEl.addEventListener("scroll", () => {
+  const i = Math.round(pagesEl.scrollLeft / pagesEl.clientWidth);
+  tabs.forEach((tab, idx) => tab.setAttribute("aria-selected", idx === i ? "true" : "false"));
+}, { passive: true });
+
+// Init
+applyLang();
+loadSettingsUI();
+buildRows();
+refresh();
+onBudget();
+{
+  document.getElementById("nextCap").value = state.cap;
+  const e = dateFor(DAYS); e.setDate(e.getDate() + 1);
+  document.getElementById("nextStart").value = e.getFullYear() + "-" + String(e.getMonth() + 1).padStart(2, "0") + "-" + String(e.getDate()).padStart(2, "0");
+}
+if (state.pin) { document.getElementById("lock").hidden = false; }
+
+</script>
+<script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function(){}); }</script>
+</body>
+</html>
