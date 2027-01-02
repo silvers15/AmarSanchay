@@ -115,6 +115,14 @@
   .calDay.tod { box-shadow: inset 0 0 0 2px var(--brand2); font-weight: 700; }
   .monthTitle { font-weight: 700; color: var(--brand); margin-bottom: 8px; }
   .calDay .x { font-size: 1.15rem; font-weight: 800; color: #064e3b; line-height: 1; }
+  .letter { white-space: pre-wrap; font-style: italic; line-height: 1.8; }
+  html[data-palette="blue"] { --brand: #1e3a8a; --brand2: #2563eb; --accent: #60a5fa; --soft: #eff6ff; --bg: #f1f5fb; --line: #dbe4f3; }
+  html[data-palette="purple"] { --brand: #4c1d95; --brand2: #7c3aed; --accent: #a78bfa; --soft: #f5f3ff; --bg: #f7f5fd; --line: #e4dcf7; }
+  html[data-palette="dark"] { --brand: #0f172a; --brand2: #334155; --accent: #38bdf8; --soft: #1e293b; --bg: #0b1120; --card: #111827; --text: #e5e7eb; --muted: #94a3b8; --line: #1f2a3d; color-scheme: dark; }
+  .badgeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .badgeItem { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card); text-align: center; font-size: .85rem; }
+  .badgeItem.on { border-color: var(--brand2); color: var(--brand); font-weight: 700; }
+  .badgeItem .ic { font-size: 1.6rem; }
   @media print { header, .tabs, .noprint, footer, .toast, .overlay, #backupWarn { display: none !important; } .pages { display: block; overflow: visible; } .page { display: block; height: auto; overflow: visible; page-break-after: always; } }
 </style>
 </head>
@@ -165,6 +173,19 @@
     <div class="noprint" style="margin-top:14px"><button class="action primary" id="todayBtn" onclick="toggleToday()">আজকের টিক দিন</button></div>
     <h2 data-k="planHead">পরিকল্পনা</h2>
     <div class="panel"><div class="plan" id="planText"></div></div>
+    <h2 data-k="streakHead">ধারাবাহিকতা</h2>
+    <div class="cards">
+      <div class="card"><div class="label" data-k="streakNow">চলমান ধারা</div><div class="value" id="streakNow">০</div></div>
+      <div class="card"><div class="label" data-k="streakBest">সর্বোচ্চ ধারা</div><div class="value" id="streakBest">০</div></div>
+    </div>
+    <h2 data-k="badgesHead">ব্যাজ</h2>
+    <div class="badgeGrid" id="badgesBox"></div>
+    <h2 data-k="itemsHead">জমার তুলনা</h2>
+    <div class="panel"><div class="plan" id="itemCompare"></div></div>
+    <h2 data-k="goalsHead">স্বপ্নের তালিকা</h2>
+    <div class="panel" id="goalsBox"></div>
+    <h2 data-k="letterHead">ভবিষ্যতের চিঠি</h2>
+    <div class="panel letter" id="letterBox"></div>
   </section>
 
   <section class="page">
@@ -182,9 +203,21 @@
     <h2 data-k="calHead">ক্যালেন্ডার</h2>
     <p class="muted" data-k="calNote">টিক দেওয়া দিন রঙিন ✕ চিহ্নে দেখাবে। যেকোনো দিনে ট্যাপ করেও টিক বদলানো যাবে।</p>
     <div id="calWrap"></div>
+    <h2 data-k="notesHead">দিনের নোট</h2>
+    <div class="panel">
+      <div class="grid2">
+        <div><label data-k="noteDay">দিন নম্বর</label><input type="number" id="noteDay" min="1" max="365"></div>
+        <div><label data-k="noteText">নোট লিখুন</label><input type="text" id="noteText"></div>
+      </div>
+      <div class="noprint" style="margin-top:10px"><button class="action primary" data-k="saveNote" onclick="saveNote()">নোট সেভ করুন</button></div>
+      <div id="notesList" class="plan" style="margin-top:12px"></div>
+    </div>
   </section>
 
   <section class="page">
+    <h2 data-k="monthCardHead">এই মাসের সারসংক্ষেপ</h2>
+    <div class="panel" id="monthCard"></div>
+    <div class="noprint" style="margin-bottom:12px"><button class="action primary" data-k="shareMonth" onclick="shareMonth()">শেয়ার করুন</button><button class="action" data-k="savePng" onclick="savePng()">ছবি সেভ করুন</button></div>
     <h2 data-k="monthlyHead">মাসিক চার্ট</h2>
     <div class="panel">
       <div id="chart" style="display:flex;align-items:flex-end;gap:6px;height:170px"></div>
@@ -240,6 +273,10 @@
         <div><label data-k="lFood">খাওয়া ও ফান্ড</label><input type="number" id="food" oninput="onBudget()"></div>
       </div>
       <div class="result" id="budgetResult"></div>
+    </div>
+    <h2 data-k="loansHead">জরুরি তহবিল থেকে ধার</h2>
+    <div class="panel">
+      <div id="loansBox"></div>
       <div class="noprint" style="margin-top:10px"><button class="action primary" data-k="suggest" onclick="applySuggested()">পরামর্শ সীমা প্রয়োগ করুন</button></div>
     </div>
   </section>
@@ -285,9 +322,52 @@
       </div>
     </div>
 
+    <h2 data-k="itemSettings">জিনিসের দাম</h2>
+    <div class="panel">
+      <div class="grid2">
+        <div><label data-k="itemName">জিনিসের নাম</label><input type="text" id="itemName" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit"></div>
+        <div><label data-k="itemPrice">দাম (টাকা)</label><input type="number" id="itemPrice" min="1"></div>
+      </div>
+      <div class="noprint" style="margin-top:10px"><button class="action primary" data-k="addItem" onclick="addItem()">যোগ করুন</button><button class="action" data-k="clearItems" onclick="clearItems()">তালিকা মুছুন</button></div>
+    </div>
+    <h2 data-k="goalSettings">স্বপ্ন</h2>
+    <div class="panel">
+      <div class="grid2">
+        <div><label data-k="goalName">স্বপ্নের নাম</label><input type="text" id="goalName" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit"></div>
+        <div><label data-k="goalTarget">লক্ষ্য (টাকা)</label><input type="number" id="goalTarget" min="1"></div>
+      </div>
+      <div class="noprint" style="margin-top:10px"><button class="action primary" data-k="addGoal" onclick="addGoal()">স্বপ্ন যোগ করুন</button><button class="action" data-k="clearGoals" onclick="clearGoals()">স্বপ্ন মুছুন</button></div>
+    </div>
+    <h2 data-k="letterSettings">ভবিষ্যতের চিঠি</h2>
+    <div class="panel">
+      <label data-k="letterText">চিঠি লিখুন</label>
+      <textarea id="letterText" rows="4" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;margin-bottom:8px"></textarea>
+      <label data-k="letterDate">কবে খুলবে</label>
+      <input type="date" id="letterDate" style="margin-bottom:8px">
+      <div class="noprint"><button class="action primary" data-k="saveLetter" onclick="saveLetter()">চিঠি সেভ করুন</button></div>
+    </div>
+    <h2 data-k="themeSettings">থিম</h2>
+    <div class="panel">
+      <label data-k="themeLabel">রঙের থিম</label>
+      <select id="themeSel" onchange="setTheme(this.value)">
+        <option value="green" data-k="themeGreen">সবুজ</option>
+        <option value="blue" data-k="themeBlue">নীল</option>
+        <option value="purple" data-k="themePurple">বেগুনি</option>
+        <option value="dark" data-k="themeDark">গাঢ়</option>
+      </select>
+    </div>
+    <h2 data-k="loanSettings">জরুরি তহবিল থেকে ধার</h2>
+    <div class="panel">
+      <div class="grid2">
+        <div><label data-k="loanAmt">ধারের পরিমাণ (টাকা)</label><input type="number" id="loanAmt" min="1"></div>
+        <div><label data-k="loanDate">কবে নিলেন</label><input type="date" id="loanDate"></div>
+        <div><label data-k="loanBy">কবে ফেরত দেবেন</label><input type="date" id="loanBy"></div>
+      </div>
+      <div class="noprint" style="margin-top:10px"><button class="action primary" data-k="addLoan" onclick="addLoan()">ধার যোগ করুন</button></div>
+    </div>
     <h2 data-k="versionHead">অ্যাপ সংস্করণ</h2>
     <div class="panel">
-      <b>v4.1</b>
+      <b>v4.3</b>
       <p class="muted" data-k="versionText">লিংকের পেজ সবসময় নতুন ভার্সনে থাকে। অফলাইন ফাইল পুরোনো মনে হলে লিংক থেকে নতুন ফাইল ডাউনলোড করুন।</p>
       <div class="noprint"><a class="action primary" style="display:inline-block;text-decoration:none" href="https://claude.ai/artifact/4uexDndrLbaBXKxM7eJ6He" target="_blank" rel="noopener" data-k="updateLink">নতুন ভার্সন দেখুন</a></div>
     </div>
@@ -296,7 +376,7 @@
       <p class="muted" style="margin-top:0" data-k="dangerText">এটি এই ফোনের সব টিক, বাজেট ও সেটিংস মুছে দেবে।</p>
       <div class="noprint"><button class="action danger" id="resetBtn" data-k="reset" onclick="resetData()">সব তথ্য মুছুন</button></div>
     </div>
-    <footer data-k="footer">তৈরি করেছেন মোহরম আলি সৌরভ · আমার সঞ্চয় v4.1</footer>
+    <footer data-k="footer">তৈরি করেছেন মোহরম আলি সৌরভ · আমার সঞ্চয় v4.3</footer>
   </section>
 
 </main>
@@ -337,7 +417,7 @@ const T = {
     backupHead:"ব্যাকআপ ও এক্সপোর্ট", backupText:"ফোন বদলালে বা ব্রাউজার মুছে গেলে ব্যাকআপ ফাইল থেকে সব তথ্য ফিরিয়ে আনা যাবে।", backup:"ব্যাকআপ ডাউনলোড", restore:"ব্যাকআপ থেকে ফিরিয়ে আনুন", csv:"CSV ডাউনলোড",
     pinHead:"গোপনীয়তার পিন", pinText:"অ্যাপ খোলার সময় এই পিন চাইবে।", pinLabel:"নতুন পিন (৪ সংখ্যা)", setPin:"পিন সেট করুন", clearPin:"পিন সরান",
     dangerHead:"বিপজ্জনক এলাকা", dangerText:"এটি এই ফোনের সব টিক, বাজেট ও সেটিংস মুছে দেবে।", reset:"সব তথ্য মুছুন", resetAgain:"নিশ্চিত করতে আবার চাপুন",
-    footer:"তৈরি করেছেন মোহরম আলি সৌরভ · আমার সঞ্চয় v4.1",
+    footer:"তৈরি করেছেন মোহরম আলি সৌরভ · আমার সঞ্চয় v4.3",
     confirmUntick:"এই দিনের টিক সরাবেন? জমার হিসাব বদলে যাবে।", yes:"হ্যাঁ, সরান", no:"না",
     lockTitle:"পিন লিখুন", unlock:"খুলুন", wrongPin:"পিন ভুল হয়েছে।",
     saved:"সেভ হয়েছে।", pinSaved:"পিন সেট হয়েছে।", pinCleared:"পিন সরানো হয়েছে।", pinInvalid:"পিন ৪ সংখ্যার হতে হবে।",
@@ -348,7 +428,7 @@ const T = {
     budLeft:"মাসে বাকি থাকে", budDaily:"বাজেট অনুযায়ী দৈনিক সম্ভাব্য জমা", curCap:"বর্তমান দৈনিক সীমা", overspend:"খরচ বেতনের চেয়ে বেশি হয়ে যাচ্ছে।",
     yrSaved:"মোট জমা", yrDone:"মোট টিক দেওয়া দিন", yrMissed:"বাকি দিন", yrAvg:"টিক দেওয়া দিনে গড় জমা", yrBest:"সবচেয়ে বেশি জমা মাস", yrNext:"পরের বছরের জন্য একই পদ্ধতি চালাতে চাইলে সেটিংসে শুরুর তারিখ বদলান।",
     tickDay:"দিন", tickLabel:"টিক",
-    nextHead:"পরের বছরের পরিকল্পনা", nextText:"নতুন বছর শুরু করলে বর্তমান বছরের হিসাব সংরক্ষিত থাকবে এবং টিক নতুন করে শুরু হবে।", nextStartLbl:"নতুন বছরের শুরুর তারিখ", nextCapLbl:"নতুন বছরের দৈনিক সীমা (টাকা)", startNew:"নতুন বছর শুরু করুন", startNewAgain:"নিশ্চিত করতে আবার চাপুন", histHead:"আগের বছরসমূহ", thYear:"বছর", thStart:"শুরু", noHist:"এখনো কোনো আগের বছর নেই।", tabCal:"ক্যালেন্ডার", versionHead:"অ্যাপ সংস্করণ", versionText:"লিংকের পেজ সবসময় নতুন ভার্সনে থাকে। অফলাইন ফাইল পুরোনো মনে হলে লিংক থেকে নতুন ফাইল ডাউনলোড করুন।", updateLink:"নতুন ভার্সন দেখুন", calHead:"ক্যালেন্ডার", calNote:"টিক দেওয়া দিন রঙিন ✕ চিহ্নে দেখাবে। যেকোনো দিনে ট্যাপ করেও টিক বদলানো যাবে।", newYearDone:"নতুন বছর শুরু হয়েছে।", backupNever:"এখনো কোনো ব্যাকআপ নেওয়া হয়নি। এখনই ব্যাকআপ ডাউনলোড করে রাখুন।", backupOld:"শেষ ব্যাকআপ {n} দিন আগে নেওয়া হয়েছে। নতুন ব্যাকআপ নিন।", offlineText:"অফলাইনে ব্যবহার: ডাউনলোড করা ফাইলটি (আমার সঞ্চয়.html) ফোনে সেভ করে Chrome-এ খুলুন। ইন্টারনেট ছাড়াই চলবে।", yearCompare:"বছরভিত্তিক তুলনা", yearCompareNote:"প্রতি বছরের মোট জমা"
+    nextHead:"পরের বছরের পরিকল্পনা", nextText:"নতুন বছর শুরু করলে বর্তমান বছরের হিসাব সংরক্ষিত থাকবে এবং টিক নতুন করে শুরু হবে।", nextStartLbl:"নতুন বছরের শুরুর তারিখ", nextCapLbl:"নতুন বছরের দৈনিক সীমা (টাকা)", startNew:"নতুন বছর শুরু করুন", startNewAgain:"নিশ্চিত করতে আবার চাপুন", histHead:"আগের বছরসমূহ", thYear:"বছর", thStart:"শুরু", noHist:"এখনো কোনো আগের বছর নেই।", tabCal:"ক্যালেন্ডার", monthCardHead:"এই মাসের সারসংক্ষেপ", shareMonth:"শেয়ার করুন", savePng:"ছবি সেভ করুন", badgesHead:"ব্যাজ", badgeLocked:"এখনো অর্জিত নয়", loansHead:"জরুরি তহবিল থেকে ধার", loansHint:"ধার নিলে এখানে যোগ করুন।", returned:"ফেরত দেওয়া হয়েছে", notReturned:"ফেরত বাকি", toggleReturn:"ফেরত স্ট্যাটাস বদলান", loanSettings:"জরুরি তহবিল থেকে ধার", loanAmt:"ধারের পরিমাণ (টাকা)", loanDate:"কবে নিলেন", loanBy:"কবে ফেরত দেবেন", addLoan:"ধার যোগ করুন", themeSettings:"থিম", themeLabel:"রঙের থিম", themeGreen:"সবুজ", themeBlue:"নীল", themePurple:"বেগুনি", themeDark:"গাঢ়", notesHead:"দিনের নোট", noteDay:"দিন নম্বর", noteText:"নোট লিখুন", saveNote:"নোট সেভ করুন", notesEmpty:"এখনো কোনো নোট নেই।", suggestNow:"নতুন বেতনে দৈনিক সীমা বাড়ানো যেতে পারে:", cmtGreat:"দারুণ মাস! ধারাবাহিক থাকুন।", cmtGood:"ভালো চলছে, আরেকটু বাড়ান।", cmtStart:"নতুন করে শুরু করুন, প্রতিদিন একটি টিক যথেষ্ট।", monthTitle:"মাস", doneLbl:"টিক দেওয়া দিন", savedLbl:"জমা", planLbl:"পরিকল্পনা", badgeWarrior:"এক সপ্তাহের যোদ্ধা", badgeHabit:"এক মাসের অভ্যাস", badgeHero:"শতদিনের বীর", badgeChamp:"পূর্ণ বছরের চ্যাম্পিয়ন", loanNote:"ফেরত বাকি", streakHead:"ধারাবাহিকতা", streakNow:"চলমান ধারা", streakBest:"সর্বোচ্চ ধারা", itemsHead:"জমার তুলনা", todaySaved:"আজকের জমা", itemHint:"সেটিংস থেকে জিনিসের দাম যোগ করলে এখানে তুলনা দেখাবে।", goalsHead:"স্বপ্নের তালিকা", goalsHint:"সেটিংস থেকে একটি স্বপ্ন যোগ করুন।", reached:"অর্জিত", letterHead:"ভবিষ্যতের চিঠি", letterHint:"সেটিংস থেকে নিজের জন্য একটি চিঠি লিখুন।", letterLocked:"এই চিঠি খুলবে:", milestone:"অভিনন্দন! আপনি পৌঁছেছেন", itemSettings:"জিনিসের দাম", itemName:"জিনিসের নাম", itemPrice:"দাম (টাকা)", addItem:"যোগ করুন", clearItems:"তালিকা মুছুন", goalSettings:"স্বপ্ন", goalName:"স্বপ্নের নাম", goalTarget:"লক্ষ্য (টাকা)", addGoal:"স্বপ্ন যোগ করুন", clearGoals:"স্বপ্ন মুছুন", letterSettings:"ভবিষ্যতের চিঠি", letterText:"চিঠি লিখুন", letterDate:"কবে খুলবে", saveLetter:"চিঠি সেভ করুন", dayUnit:"টি", versionHead:"অ্যাপ সংস্করণ", versionText:"লিংকের পেজ সবসময় নতুন ভার্সনে থাকে। অফলাইন ফাইল পুরোনো মনে হলে লিংক থেকে নতুন ফাইল ডাউনলোড করুন।", updateLink:"নতুন ভার্সন দেখুন", calHead:"ক্যালেন্ডার", calNote:"টিক দেওয়া দিন রঙিন ✕ চিহ্নে দেখাবে। যেকোনো দিনে ট্যাপ করেও টিক বদলানো যাবে।", newYearDone:"নতুন বছর শুরু হয়েছে।", backupNever:"এখনো কোনো ব্যাকআপ নেওয়া হয়নি। এখনই ব্যাকআপ ডাউনলোড করে রাখুন।", backupOld:"শেষ ব্যাকআপ {n} দিন আগে নেওয়া হয়েছে। নতুন ব্যাকআপ নিন।", offlineText:"অফলাইনে ব্যবহার: ডাউনলোড করা ফাইলটি (আমার সঞ্চয়.html) ফোনে সেভ করে Chrome-এ খুলুন। ইন্টারনেট ছাড়াই চলবে।", yearCompare:"বছরভিত্তিক তুলনা", yearCompareNote:"প্রতি বছরের মোট জমা"
   },
   en: { appTitle:"Amar Sanchay", tagline:"A little every day, a big sum by year end", tabSummary:"Summary", tabDaily:"Daily", tabMonthly:"Monthly", tabBudget:"Budget", tabSettings:"Settings",
     guideTitle:"Welcome!", guideText:"Tick a day and its row fills with its own color. Download a backup file once a month.", ok:"Got it",
@@ -362,7 +442,7 @@ const T = {
     backupHead:"Backup and export", backupText:"If you change phones or clear the browser, restore everything from a backup file.", backup:"Download backup", restore:"Restore from backup", csv:"Download CSV",
     pinHead:"Privacy PIN", pinText:"Asks for this PIN when the app opens.", pinLabel:"New PIN (4 digits)", setPin:"Set PIN", clearPin:"Remove PIN",
     dangerHead:"Danger zone", dangerText:"This erases all ticks, budget and settings on this phone.", reset:"Erase everything", resetAgain:"Tap again to confirm",
-    footer:"Created by Mohorom Ali Sourov · Amar Sanchay v4.1",
+    footer:"Created by Mohorom Ali Sourov · Amar Sanchay v4.3",
     confirmUntick:"Untick this day? The savings total will change.", yes:"Yes, untick", no:"No",
     lockTitle:"Enter PIN", unlock:"Unlock", wrongPin:"Wrong PIN.",
     saved:"Saved.", pinSaved:"PIN set.", pinCleared:"PIN removed.", pinInvalid:"PIN must be 4 digits.",
@@ -373,13 +453,13 @@ const T = {
     budLeft:"Left each month", budDaily:"Suggested daily saving from budget", curCap:"Current daily cap", overspend:"Expenses are more than your salary.",
     yrSaved:"Total saved", yrDone:"Total days ticked", yrMissed:"Days not ticked", yrAvg:"Average on ticked days", yrBest:"Best saving month", yrNext:"To run the same plan next year, change the start date in Settings.",
     tickDay:"Day", tickLabel:"Tick",
-    nextHead:"Next year's plan", nextText:"Starting a new year keeps this year's record and restarts ticks from day 1.", nextStartLbl:"New year start date", nextCapLbl:"New year daily cap (taka)", startNew:"Start new year", startNewAgain:"Tap again to confirm", histHead:"Past years", thYear:"Year", thStart:"Start", noHist:"No past years yet.", tabCal:"Calendar", versionHead:"App version", versionText:"The link always runs the latest version. If your offline file feels old, download a fresh copy from the link.", updateLink:"Check latest version", calHead:"Calendar", calNote:"Ticked days show a colored ✕. Tap any day to tick or untick it.", newYearDone:"New year started.", backupNever:"No backup yet. Download one now.", backupOld:"Last backup was {n} days ago. Please make a new one.", offlineText:"Offline use: save the downloaded file (Amar Sanchay.html) on your phone and open it in Chrome. It works without internet.", yearCompare:"Year comparison", yearCompareNote:"Total saved per year"
+    nextHead:"Next year's plan", nextText:"Starting a new year keeps this year's record and restarts ticks from day 1.", nextStartLbl:"New year start date", nextCapLbl:"New year daily cap (taka)", startNew:"Start new year", startNewAgain:"Tap again to confirm", histHead:"Past years", thYear:"Year", thStart:"Start", noHist:"No past years yet.", tabCal:"Calendar", monthCardHead:"This month", shareMonth:"Share", savePng:"Save as image", badgesHead:"Badges", badgeLocked:"Not earned yet", loansHead:"Loans from emergency fund", loansHint:"Add a loan here when you take one.", returned:"Returned", notReturned:"Not returned", toggleReturn:"Toggle status", loanSettings:"Emergency fund loan", loanAmt:"Loan amount (taka)", loanDate:"Date taken", loanBy:"Return by", addLoan:"Add loan", themeSettings:"Theme", themeLabel:"Color theme", themeGreen:"Green", themeBlue:"Blue", themePurple:"Purple", themeDark:"Dark", notesHead:"Day notes", noteDay:"Day number", noteText:"Write a note", saveNote:"Save note", notesEmpty:"No notes yet.", suggestNow:"With the new salary, the daily cap can rise to:", cmtGreat:"Great month! Keep it steady.", cmtGood:"Going well, push a little more.", cmtStart:"Start again, one tick a day is enough.", monthTitle:"Month", doneLbl:"Days ticked", savedLbl:"Saved", planLbl:"Plan", badgeWarrior:"One-week warrior", badgeHabit:"One-month habit", badgeHero:"100-day hero", badgeChamp:"Full-year champion", loanNote:"Not returned", streakHead:"Streak", streakNow:"Current streak", streakBest:"Best streak", itemsHead:"Savings compared", todaySaved:"Today's savings", itemHint:"Add item prices in Settings to see comparisons here.", goalsHead:"Dream list", goalsHint:"Add a dream from Settings.", reached:"Reached", letterHead:"Letter to my future self", letterHint:"Write yourself a letter in Settings.", letterLocked:"This letter opens on", milestone:"Congratulations! You reached", itemSettings:"Item prices", itemName:"Item name", itemPrice:"Price (taka)", addItem:"Add", clearItems:"Clear list", goalSettings:"Dreams", goalName:"Dream name", goalTarget:"Target (taka)", addGoal:"Add dream", clearGoals:"Clear dreams", letterSettings:"Letter to my future self", letterText:"Write your letter", letterDate:"Opens on", saveLetter:"Save letter", dayUnit:"", versionHead:"App version", versionText:"The link always runs the latest version. If your offline file feels old, download a fresh copy from the link.", updateLink:"Check latest version", calHead:"Calendar", calNote:"Ticked days show a colored ✕. Tap any day to tick or untick it.", newYearDone:"New year started.", backupNever:"No backup yet. Download one now.", backupOld:"Last backup was {n} days ago. Please make a new one.", offlineText:"Offline use: save the downloaded file (Amar Sanchay.html) on your phone and open it in Chrome. It works without internet.", yearCompare:"Year comparison", yearCompareNote:"Total saved per year"
   }
 };
 
 const DEFAULT = {
   v: 4, checked: [], frozen: {}, start: "2026-12-27", cap: 150, emergency: 0, emergencyGoal: 10000,
-  guideDone: false, lang: "bn", pin: "", history: [], lastBackup: "",
+  guideDone: false, lang: "bn", pin: "", history: [], lastBackup: "", letter: { text: "", openOn: "" }, milestones: [], items: [], goals: [], theme: "green", loans: [], notes: {},
   budget: { salary: 24000, bonus: 6000, uni: 8000, other: 2000, food: 2000 }
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -513,7 +593,7 @@ function syncRow() {
 document.getElementById("rows").addEventListener("change", e => {
   if (!e.target.classList.contains("done")) return;
   const day = Number(e.target.closest("tr").dataset.day);
-  if (e.target.checked) { setChecked(day, true); syncRow(); refresh(); }
+  if (e.target.checked) { setChecked(day, true); if (navigator.vibrate) navigator.vibrate(25); syncRow(); refresh(); }
   else { e.target.checked = true; askUntick(day); }
 });
 
@@ -616,6 +696,86 @@ function refresh() {
         <div style="width:60%;height:${Math.max(4, Math.round((y.v / maxY) * 120))}px;background:linear-gradient(var(--accent),var(--brand2));border-radius:6px 6px 0 0"></div>
       </div>${y.label}<div style="color:var(--text);font-weight:700">${fmt(y.v)}</div></div>`).join("");
 
+  // streak
+  const set = new Set(state.checked);
+  let cur = 0, dd = today;
+  if (!set.has(dd)) dd = dd - 1;
+  while (dd >= 1 && set.has(dd)) { cur++; dd--; }
+  let best = 0, run = 0;
+  for (let i = 1; i <= DAYS; i++) { if (set.has(i)) { run++; best = Math.max(best, run); } else run = 0; }
+  document.getElementById("streakNow").textContent = bn(cur);
+  document.getElementById("streakBest").textContent = bn(best);
+
+  // item comparison
+  const todayAmt = amountFor(today);
+  document.getElementById("itemCompare").innerHTML = state.items.length
+    ? state.items.map(it => `${t("todaySaved")} <b>${fmt(todayAmt)}</b> = <b>${bn(Math.floor(todayAmt / it.price))}</b> × ${escapeHtml(it.name)}`).join("<br>")
+    : `<span class="muted">${t("itemHint")}</span>`;
+
+  // dream list
+  document.getElementById("goalsBox").innerHTML = state.goals.length
+    ? state.goals.map(g => {
+        const pct = Math.min(100, (total / g.target) * 100);
+        const ok = total >= g.target;
+        return `<div style="margin-bottom:12px"><b>${escapeHtml(g.name)}</b> · ${fmt(g.target)} ${ok ? `<span class="badge">${t("reached")}</span>` : ""}
+          <div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="muted">${fmt(total)} / ${fmt(g.target)}</div></div>`;
+      }).join("")
+    : `<span class="muted">${t("goalsHint")}</span>`;
+
+  // letter
+  const L = state.letter, lb = document.getElementById("letterBox");
+  if (!L.text) lb.innerHTML = `<span class="muted">${t("letterHint")}</span>`;
+  else if (L.openOn && todayIso() < L.openOn) lb.innerHTML = `<b>${t("letterLocked")}</b> ${fmtIsoDate(L.openOn)}`;
+  else lb.innerHTML = escapeHtml(L.text);
+
+  // milestones
+  const marks = [100, 1000, 5000, 10000, 20000, 30000, 40000];
+  const newly = marks.filter(m => total >= m && !state.milestones.includes(m));
+  if (newly.length) {
+    state.milestones.push(...newly); persist();
+    const top = Math.max(...newly);
+    note2(`${t("milestone")} ${fmt(top)} ${state.lang === "en" ? "taka" : "টাকা"}`);
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  }
+
+  // badges
+  const badgeDefs = [[7, "🔥", "badgeWarrior"], [30, "🏅", "badgeHabit"], [100, "💎", "badgeHero"], [365, "🏆", "badgeChamp"]];
+  document.getElementById("badgesBox").innerHTML = badgeDefs.map(([n, ic, key]) =>
+    `<div class="badgeItem ${best >= n ? "on" : ""}"><div class="ic">${best >= n ? ic : "🔒"}</div>${t(key)}<div class="muted">${bn(n)} ${state.lang === "en" ? "days" : "দিন"}</div></div>`).join("");
+
+  // month card for the month containing today
+  const tod = dateFor(today);
+  let mDone = 0, mDays = 0, mSaved = 0, mPlan = 0;
+  for (let day = 1; day <= DAYS; day++) {
+    const d = dateFor(day);
+    if (d.getFullYear() === tod.getFullYear() && d.getMonth() === tod.getMonth()) {
+      mDays++; mPlan += amountFor(day);
+      if (checked.has(day)) { mDone++; mSaved += savedFor(day); }
+    }
+  }
+  const ratio = mDays ? mDone / mDays : 0;
+  const cmt = ratio >= 0.8 ? t("cmtGreat") : ratio >= 0.5 ? t("cmtGood") : t("cmtStart");
+  document.getElementById("monthCard").innerHTML =
+    `<b>${months()[tod.getMonth()]} ${bn(tod.getFullYear())}</b><br>` +
+    `${t("doneLbl")}: <b>${bn(mDone)} / ${bn(mDays)}</b><br>` +
+    `${t("savedLbl")}: <b>${fmt(mSaved)}</b> · ${t("planLbl")}: <b>${fmt(mPlan)}</b><br>` +
+    `<span class="muted">${cmt}</span>`;
+
+  // loans
+  document.getElementById("loansBox").innerHTML = state.loans.length
+    ? state.loans.map((l, i) => `<div style="border-bottom:1px dashed var(--line);padding:8px 0">
+        <b>${fmt(l.amount)}</b> · ${l.date ? fmtIsoDate(l.date) : "—"} → ${l.by ? fmtIsoDate(l.by) : "—"}
+        <span class="${l.returned ? "" : "warn-text"}">${l.returned ? t("returned") : t("notReturned")}</span>
+        <div class="noprint"><button class="action" style="margin:6px 0 0" onclick="toggleLoan(${i})">${t("toggleReturn")}</button></div></div>`).join("")
+    : `<span class="muted">${t("loansHint")}</span>`;
+
+  // notes list
+  const noteDays = Object.keys(state.notes).map(Number).sort((a, b) => a - b);
+  document.getElementById("notesList").innerHTML = noteDays.length
+    ? noteDays.map(dn => `<div><b>${bn(dn)}</b> · ${escapeHtml(state.notes[dn])}</div>`).join("")
+    : `<span class="muted">${t("notesEmpty")}</span>`;
+
   document.getElementById("todayBtn").textContent = checked.has(today) ? t("toggleOut") : t("toggleIn");
   if (!state.guideDone) document.getElementById("guide").hidden = false;
   syncRow();
@@ -635,10 +795,12 @@ function onBudget() {
   state.budget = b; persist();
   const { left, daily } = suggestedCap(b);
   const warn = left < 0 ? `<div class="warn-text">${t("overspend")}</div>` : "";
+  const sug = Math.min(daily, 150);
+  const suggestLine = sug !== state.cap && left > 0 ? `<br>${t("suggestNow")} <b>${bn(sug)}</b>` : "";
   document.getElementById("budgetResult").innerHTML =
     `${t("budLeft")}: <b>${fmt(left)}</b><br>` +
     `${t("budDaily")}: <b>${fmt(daily)}</b><br>` +
-    `${t("curCap")}: <b>${bn(state.cap)}</b>` + warn;
+    `${t("curCap")}: <b>${bn(state.cap)}</b>` + suggestLine + warn;
 }
 function applySuggested() {
   const { daily } = suggestedCap(budgetInputs());
@@ -766,6 +928,103 @@ function startNewYear() {
   persist(); buildRows(); refresh(); note("newYearDone");
 }
 
+function escapeHtml(str) { return String(str).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function fmtIsoDate(iso) { const [y, m, d] = iso.split("-").map(Number); return bn(d) + " " + months()[m - 1] + " " + bn(y); }
+function note2(text) {
+  const el = document.getElementById("toast");
+  el.textContent = text; el.hidden = false;
+  clearTimeout(note2._h);
+  note2._h = setTimeout(() => el.hidden = true, 3800);
+}
+function addItem() {
+  const name = document.getElementById("itemName").value.trim();
+  const price = Number(document.getElementById("itemPrice").value);
+  if (!name || !(price > 0)) return;
+  state.items.push({ name, price }); persist();
+  document.getElementById("itemName").value = ""; document.getElementById("itemPrice").value = "";
+  refresh(); note("saved");
+}
+function clearItems() { state.items = []; persist(); refresh(); }
+function addGoal() {
+  const name = document.getElementById("goalName").value.trim();
+  const target = Number(document.getElementById("goalTarget").value);
+  if (!name || !(target > 0)) return;
+  state.goals.push({ name, target }); persist();
+  document.getElementById("goalName").value = ""; document.getElementById("goalTarget").value = "";
+  refresh(); note("saved");
+}
+function clearGoals() { state.goals = []; persist(); refresh(); }
+function saveLetter() {
+  state.letter = {
+    text: document.getElementById("letterText").value.trim(),
+    openOn: document.getElementById("letterDate").value || ""
+  };
+  persist(); refresh(); note("saved");
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute("data-palette", state.theme || "green");
+  document.getElementById("themeSel").value = state.theme || "green";
+}
+function setTheme(v) { state.theme = v; persist(); applyTheme(); }
+function addLoan() {
+  const amount = Number(document.getElementById("loanAmt").value);
+  if (!(amount > 0)) return;
+  state.loans.push({ amount, date: document.getElementById("loanDate").value || "", by: document.getElementById("loanBy").value || "", returned: false });
+  persist(); document.getElementById("loanAmt").value = ""; refresh(); note("saved");
+}
+function toggleLoan(i) { state.loans[i].returned = !state.loans[i].returned; persist(); refresh(); }
+function saveNote() {
+  const day = Math.round(Number(document.getElementById("noteDay").value));
+  const text = document.getElementById("noteText").value.trim();
+  if (!(day >= 1 && day <= DAYS) || !text) { note("pinInvalid"); return; }
+  state.notes[day] = text; persist();
+  document.getElementById("noteText").value = ""; refresh(); note("saved");
+}
+function monthSummaryText() {
+  const today = todayIndex(); const tod = dateFor(today);
+  let done = 0, days = 0, saved = 0, plan = 0;
+  for (let day = 1; day <= DAYS; day++) {
+    const d = dateFor(day);
+    if (d.getFullYear() === tod.getFullYear() && d.getMonth() === tod.getMonth()) {
+      days++; plan += amountFor(day);
+      if (state.checked.includes(day)) { done++; saved += savedFor(day); }
+    }
+  }
+  return `আমার সঞ্চয় · ${months()[tod.getMonth()]} ${bn(tod.getFullYear())}\nটিক দেওয়া দিন: ${bn(done)} / ${bn(days)}\nজমা: ${fmt(saved)} টাকা (পরিকল্পনা ${fmt(plan)} টাকা)`;
+}
+async function shareMonth() {
+  const text = monthSummaryText();
+  if (navigator.share) { try { await navigator.share({ title: "আমার সঞ্চয়", text }); return; } catch (e) { return; } }
+  saveFile("আমার-সঞ্চয়-মাস.txt", text, "saved");
+}
+async function savePng() {
+  const cv = document.createElement("canvas");
+  cv.width = 800; cv.height = 440;
+  const ctx = cv.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 800, 440);
+  g.addColorStop(0, "#064e3b"); g.addColorStop(1, "#059669");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 440);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 46px 'Noto Sans Bengali', sans-serif";
+  ctx.fillText("আমার সঞ্চয়", 50, 90);
+  ctx.font = "28px 'Noto Sans Bengali', sans-serif";
+  ctx.fillText(monthSummaryText().split("\n").slice(0, 3).join("   ·   "), 50, 200);
+  ctx.font = "bold 36px 'Noto Sans Bengali', sans-serif";
+  ctx.fillText("প্রতিদিন একটু একটু করে", 50, 360);
+  cv.toBlob(async blob => {
+    if (!blob) { note("backupFail"); return; }
+    const file = new File([blob], "আমার-সঞ্চয়-মাস.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "আমার সঞ্চয়" }); return; } catch (e) { return; }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    note("saved");
+  }, "image/png");
+}
+
 function dismissGuide() {
   state.guideDone = true; persist();
   document.getElementById("guide").hidden = true;
@@ -792,6 +1051,9 @@ onBudget();
   const e = dateFor(DAYS); e.setDate(e.getDate() + 1);
   document.getElementById("nextStart").value = e.getFullYear() + "-" + String(e.getMonth() + 1).padStart(2, "0") + "-" + String(e.getDate()).padStart(2, "0");
 }
+document.getElementById("letterText").value = state.letter.text || "";
+document.getElementById("letterDate").value = state.letter.openOn || "";
+applyTheme();
 if (state.pin) { document.getElementById("lock").hidden = false; }
 
 </script>

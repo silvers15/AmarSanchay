@@ -1,4 +1,4 @@
-const CACHE = "amar-sanchay-v4.1";
+const CACHE = "amar-sanchay-v4.3";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
